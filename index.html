@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Climate Crisis｜全球暖化 AI 模擬</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:"Segoe UI",sans-serif;
+  background:radial-gradient(circle at top,#1e293b,#020617);
+  color:white;
+}
+h1{
+  text-align:center;
+  letter-spacing:4px;
+  color:#ff5252;
+  text-shadow:0 0 20px #ff5252;
+}
+.layout{
+  display:flex;
+  max-width:1400px;
+  margin:auto;
+  gap:20px;
+  padding:20px;
+}
+@media(max-width:900px){.layout{flex-direction:column}}
+
+.panel{
+  background:#020617dd;
+  border-radius:20px;
+  padding:20px;
+  box-shadow:0 0 40px rgba(0,0,0,.8);
+}
+.left{flex:2}
+.right{flex:1}
+
+button,select{
+  width:100%;
+  padding:12px;
+  margin:6px 0;
+  border:none;
+  border-radius:12px;
+  font-size:16px;
+}
+button{cursor:pointer}
+.bad{background:#ff1744;color:white}
+.good{background:#00e676;color:black}
+.reset{background:#29b6f6;color:black}
+
+.stat{font-size:18px;margin:8px 0}
+.event{margin-top:10px;color:#ffcc80}
+.end{font-size:26px;margin-top:15px;text-align:center}
+</style>
+</head>
+
+<body>
+
+<h1>CLIMATE CRISIS</h1>
+
+<div class="layout">
+
+<!-- LEFT -->
+<div class="panel left">
+<h3>🌍 世界熱度地圖</h3>
+<svg viewBox="0 0 1000 500" width="100%">
+  <path id="america"
+    d="M120,80 L200,60 L260,120 L240,180 L200,240 L160,300 L120,260 L100,200 Z
+       M220,260 L260,300 L240,360 L200,380 L180,340 Z"
+    fill="#1e88e5"/>
+  <path id="europe"
+    d="M480,120 L520,100 L560,120 L540,160 L500,160 Z"
+    fill="#1e88e5"/>
+  <path id="asia"
+    d="M560,140 L680,120 L820,160 L880,220 L840,300 L720,320 L640,260 L580,200 Z"
+    fill="#1e88e5"/>
+</svg>
+
+<h3>📊 區域溫度變化</h3>
+<svg id="chartAsia" viewBox="0 0 300 150" width="100%">
+  <polyline fill="none" stroke="#ff7043" stroke-width="2"/>
+</svg>
+<svg id="chartEurope" viewBox="0 0 300 150" width="100%">
+  <polyline fill="none" stroke="#ffee58" stroke-width="2"/>
+</svg>
+<svg id="chartAmerica" viewBox="0 0 300 150" width="100%">
+  <polyline fill="none" stroke="#ef5350" stroke-width="2"/>
+</svg>
+</div>
+
+<!-- RIGHT -->
+<div class="panel right">
+<div class="stat">🤖 AI 難度</div>
+<select id="difficulty">
+  <option value="easy">🟢 簡單</option>
+  <option value="normal" selected>🟡 普通</option>
+  <option value="hard">🔴 困難</option>
+</select>
+
+<hr>
+
+<div class="stat">📅 年份：<span id="year"></span></div>
+<div class="stat">🌡 全球溫度：<span id="temp"></span> °C</div>
+<div class="stat">亞洲：<span id="asiaT"></span> °C</div>
+<div class="stat">歐洲：<span id="europeT"></span> °C</div>
+<div class="stat">美洲：<span id="americaT"></span> °C</div>
+
+<div id="event" class="event"></div>
+
+<button class="bad" onclick="pollute()">🏭 工業擴張</button>
+<button class="good" onclick="protect()">🌱 綠能政策</button>
+<button onclick="autoPlay()">▶ 自動播放</button>
+<button onclick="stopPlay()">⏸ 暫停</button>
+<button class="reset" onclick="resetGame()">🔁 重啟模擬</button>
+
+<div id="end" class="end"></div>
+</div>
+
+</div>
+
+<script>
+const DIFFICULTY={
+  easy:{risk:.5,heat:.6},
+  normal:{risk:1,heat:1},
+  hard:{risk:1.6,heat:1.4}
+};
+
+let year,temp,trend,over=false,timer=null;
+let regions={};
+
+const yearEl=document.getElementById("year");
+const tempEl=document.getElementById("temp");
+const asiaT=document.getElementById("asiaT");
+const europeT=document.getElementById("europeT");
+const americaT=document.getElementById("americaT");
+const eventEl=document.getElementById("event");
+const endEl=document.getElementById("end");
+const diffEl=document.getElementById("difficulty");
+
+function init(){
+  year=2020; temp=14; trend=0; over=false;
+  regions={
+    asia:{temp:14,history:[14]},
+    europe:{temp:14,history:[14]},
+    america:{temp:14,history:[14]}
+  };
+  eventEl.innerText="🤖 AI：系統穩定";
+  endEl.innerText="";
+  updateUI(); drawAll(); updateMap();
+}
+init();
+
+function pollute(){
+  if(over)return;
+  const d=DIFFICULTY[diffEl.value];
+  const c=(Math.random()*0.6+0.3)*d.heat;
+  temp+=c; trend+=c;
+  regionImpact(d); next();
+}
+function protect(){
+  if(over)return;
+  const c=Math.random()*0.4;
+  temp=Math.max(14,temp-c); trend-=c;
+  regionImpact({heat:0.5}); next();
+}
+function regionImpact(d){
+  for(const r in regions){
+    regions[r].temp+=Math.random()*0.4*d.heat;
+    regions[r].history.push(regions[r].temp);
+  }
+}
+function next(){
+  year++; ai(); updateUI(); drawAll(); updateMap(); checkEnd();
+}
+function ai(){
+  const d=DIFFICULTY[diffEl.value];
+  const risk=((temp-14)*0.15+trend*0.1+(year-2020)*0.01)*d.risk;
+  eventEl.innerText=Math.random()<risk
+    ?"🌪️ AI：極端氣候事件"
+    :"🤖 AI：系統穩定";
+}
+function heatColor(t){
+  return t<15?"#1e88e5":t<16?"#fbc02d":t<17?"#fb8c00":"#e53935";
+}
+function updateMap(){
+  for(const r in regions){
+    document.getElementById(r).setAttribute("fill",heatColor(regions[r].temp));
+  }
+}
+function drawLine(id,data){
+  document.querySelector("#"+id+" polyline")
+    .setAttribute("points",
+      data.map((t,i)=>`${i*15+10},${140-(t-13)*20}`).join(" "));
+}
+function drawAll(){
+  drawLine("chartAsia",regions.asia.history);
+  drawLine("chartEurope",regions.europe.history);
+  drawLine("chartAmerica",regions.america.history);
+}
+function updateUI(){
+  yearEl.textContent=year;
+  tempEl.textContent=temp.toFixed(1);
+  asiaT.textContent=regions.asia.temp.toFixed(1);
+  europeT.textContent=regions.europe.temp.toFixed(1);
+  americaT.textContent=regions.america.temp.toFixed(1);
+}
+function checkEnd(){
+  if(temp>=18){endEl.textContent="💀 文明崩潰";over=true}
+  if(year>=2050 && temp<18){endEl.textContent="🌍 永續未來";over=true}
+}
+function autoPlay(){
+  if(timer)return;
+  timer=setInterval(()=>{if(!over)pollute();},800);
+}
+function stopPlay(){
+  clearInterval(timer); timer=null;
+}
+function resetGame(){
+  stopPlay(); init();
+}
+</script>
+
+</body>
+</html>
